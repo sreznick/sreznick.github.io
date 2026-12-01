@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1024" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Корутины: выполнение, сокеты и коммуникация</title>
+
+    <link href="//fonts.googleapis.com/css?family=Open+Sans:regular,semibold,italic,italicsemibold|PT+Sans:400,700,400italic,700italic|PT+Serif:400,700,400italic,700italic" rel="stylesheet" />
+
+    <link href="css/impress-demo.css" rel="stylesheet" />
+    <link href="css/impress-common.css" rel="stylesheet" />
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/default.min.css">
+
+    <style>
+        .slide {
+            font-size: 27px;
+            line-height: 1.3;
+            letter-spacing: -.5px;
+        }
+
+        .slide h1 {
+            font-size: 40px;
+            line-height: 1.15;
+            margin: 0 0 .5em;
+            text-align: left;
+        }
+
+        .slide ul,
+        .slide ol {
+            margin: 0;
+            padding-left: 1.1em;
+        }
+
+        .slide li {
+            margin: .25em 0;
+        }
+
+        .slide p {
+            margin: .6em 0 0;
+        }
+
+        .slide pre {
+            margin: 0 0 12px;
+            letter-spacing: 0;
+            text-shadow: none;
+        }
+
+        .slide pre code.hljs {
+            padding: 12px 16px;
+            font-size: 17px;
+            line-height: 1.35;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .slide pre.small code.hljs {
+            font-size: 15.5px;
+        }
+
+        .slide code:not(.hljs) {
+            background: #e2e8f0;
+            color: #1e293b;
+            padding: 0 .3em;
+            border-radius: 4px;
+            font-size: .85em;
+            letter-spacing: 0;
+        }
+
+        .slide.section code:not(.hljs),
+        .slide.title code:not(.hljs) {
+            background: rgba(255,255,255,.28);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .slide table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 22px;
+            line-height: 1.25;
+        }
+
+        .slide th,
+        .slide td {
+            border-bottom: 1px solid #ccc;
+            padding: 6px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .slide th {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .slide .hl {
+            color: #b91c1c;
+        }
+
+        .slide.section {
+            background: linear-gradient(135deg,#7c3aed,#db2777);
+            color: #fff;
+            text-shadow: none;
+        }
+
+        .slide.section h1 {
+            color: #fff;
+            font-size: 50px;
+        }
+
+        .slide.section .num {
+            position: absolute;
+            right: 40px;
+            top: 0;
+            font-size: 200px;
+            font-weight: 700;
+            opacity: .18;
+            line-height: 1;
+        }
+
+        .slide.title .hint {
+            font-size: 20px;
+            color: #999;
+            margin-top: 40px;
+        }
+
+        .notes {
+            display: none;
+        }
+
+        .ov {
+            pointer-events: auto;
+            position: fixed;
+            left: 14px;
+            bottom: 12px;
+            color: #93c5fd;
+            font-size: 14px;
+            text-decoration: none;
+            z-index: 10;
+        }
+
+        #overview {
+            background: none!important;
+            border: 0!important;
+            box-shadow: none!important;
+            pointer-events: none;
+        }
+    </style>
+
+    <style>
+        .slide .topic {
+            margin: 0 0 12px;
+            font-size: 15px;
+            line-height: 1.2;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            opacity: .75;
+        }
+        .slide.section h1 { font-size: 40px; }
+        .slide pre { margin-top: 18px; }
+        .slide pre code,
+        .slide pre code:not(.hljs) {
+            display: block;
+            padding: 12px 16px;
+            font: 17px/1.35 monospace;
+            white-space: pre;
+            border-radius: 8px;
+            background: #f3f3f3;
+            color: #252525;
+            letter-spacing: 0;
+        }
+        #topics {
+            pointer-events: auto;
+            position: fixed;
+            inset: 8vh 10vw;
+            z-index: 20;
+            overflow: auto;
+            padding: 28px;
+            background: #fff;
+            color: #1e293b;
+            border: 1px solid #94a3b8;
+            border-radius: 10px;
+            box-shadow: 0 0 0 20vw rgba(0,0,0,.6);
+            font: 20px/1.5 Arial, sans-serif;
+        }
+        #topics[hidden] { display: none; }
+        #topics ul { columns: 2; }
+        #topics a { color: #5b21b6; }
+        #topics h2 { font-size: 26px; }
+        .topics-link { left: auto; right: 14px; }
+        @media print {
+            #topics, .ov { display: none!important; }
+        }
+    </style>
+    <style>
+        .slide.chapter {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: linear-gradient(135deg, #082f49, #0369a1 60%, #0891b2);
+            border-top: 12px solid #67e8f9;
+            color: #fff;
+            text-shadow: none;
+        }
+        .slide.chapter .topic {
+            color: #a5f3fc;
+            opacity: 1;
+            font-size: 22px;
+            letter-spacing: 3px;
+            margin-bottom: 30px;
+        }
+        .slide.chapter h1 {
+            font-size: 96px;
+            line-height: 1.05;
+            font-weight: 700;
+            margin: 0 0 35px;
+        }
+        .slide.chapter .chapter-description {
+            font-size: 32px;
+            line-height: 1.45;
+            color: #cffafe;
+        }
+    </style>
+<style>
+.slide .diagram { margin-top:24px; padding:20px; background:#e0f2fe; color:#0c4a6e; border-radius:10px; font:23px/1.5 monospace; white-space:nowrap; }
+.slide .diagram small { font:20px/1.4 Arial,sans-serif; white-space:normal; }
+.slide .source { font-size:19px; }
+.slide a { color:#93c5fd; }
+</style></head>
+
+<body class="impress-not-supported">
+<div class="fallback-message">
+    <p>Ваш браузер <b>не поддерживает возможности, необходимые для impress.js</b>, поэтому показана упрощённая версия презентации.</p>
+    <p>Лучше всего использовать свежие <b>Chrome</b>, <b>Safari</b> или <b>Firefox</b>.</p>
+</div>
+<div id="impress" data-transition-duration="1000" data-width="1024" data-height="768"
+     data-max-scale="3" data-min-scale="0" data-perspective="1000">
+<div id="start" class="step slide" data-x="0" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Корутины: от suspend до сервера</h1>
+<ul><li>Запуск, контекст, состояния, отмена и ошибки.</li><li>Асинхронные сокеты, Channel, actor и Flow.</li><li>Предсказываем поведение → запускаем демо → меняем код → проверяем.</li></ul>
+<p class="source"><a href="kotlin-coroutines-lab/README.md">Практикум</a> · <a href="kotlin-coroutines-instructor/PLAN.md">Сценарий преподавателя</a></p>
+<div class="notes">Две пары по 90 минут; перерыв отдельно. На входе только общее введение в параллелизм.</div>
+</div>
+<div id="suspension" class="step slide" data-x="1100" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Ожидание без занятого потока</h1>
+<ul><li>При блокирующем ожидании поток остаётся внутри вызова.</li><li>При приостановке сохраняется продолжение вычисления; поток может выполнять другую работу.</li><li>Ожидание завершается — продолжение планируется на выполнение.</li></ul>
+<div class="diagram">Блокировка: A ━━━ ожидание ━━━ A<br>Приостановка: A ━┓&nbsp; B ━━━ B &nbsp;┏━ A<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┗━━ операция ━━┛</div>
+<div class="notes">0–10. demo 01-suspend. Приостановка возможна, но не обязательна при каждом вызове suspend.</div>
+</div>
+<div id="suspend" class="step slide" data-x="2200" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Что означает suspend</h1>
+<ul><li>Функция может приостанавливать текущее вычисление.</li><li>Вызовы в одной корутине по-прежнему последовательны.</li><li>suspend не создаёт задачу и не назначает поток.</li></ul>
+<pre><code class="language-kotlin">suspend fun read(name: String): String {
+    delay(100)
+    return name
+}
+val a = read(&quot;A&quot;)
+val b = read(&quot;B&quot;) // начнётся после возврата A</code></pre>
+
+<div class="notes">Предсказать журнал до demo 01-suspend. Вызов допустим из suspend-кода; main примера входит через runBlocking.</div>
+</div>
+<div id="builders" class="step slide" data-x="3300" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Запустить и дождаться</h1>
+<ul><li>launch возвращает Job; join ждёт его завершения.</li><li>async возвращает Deferred&lt;T&gt;; await получает результат либо исключение.</li><li>runBlocking блокирует вызывающий поток до завершения своей области.</li></ul>
+<pre><code class="language-kotlin">runBlocking {
+    val a = async { read(&quot;A&quot;) }
+    val b = async { read(&quot;B&quot;) }
+    println(listOf(a.await(), b.await()))
+}</code></pre>
+
+<div class="notes">Первый запуск задач не равен параллельному исполнению на ядрах. 10–20: практика 1.</div>
+</div>
+<div id="practice-1" class="step slide" data-x="4400" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 1: два независимых чтения</h1>
+<ul><li>Запустить A и B до ожидания результатов.</li><li>Вернуть результаты в порядке A, B.</li><li>Вернуться после завершения обеих задач; dispatcher за read не выбирать.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 01-suspend&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/TaskExercises.kt">TaskExercises.kt</a></p>
+<div class="notes">Файл TaskExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="tree" class="step slide" data-x="5500" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Задачи образуют дерево</h1>
+<ul><li>Родитель не завершён, пока не завершились его дети.</li><li>Отмена родителя распространяется на дочерние задачи.</li><li>Ошибка ребёнка обычно отменяет родителя и соседей.</li></ul>
+<div class="diagram">Операция<br>├── чтение A<br>└── чтение B<br><small>Возврат из операции означает завершение всей принадлежащей ей работы.</small></div>
+<div class="notes">20–32. Показать дерево collectBoth. GlobalScope для дочерней работы не нужен.</div>
+</div>
+<div id="scope" class="step slide" data-x="6600" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Scope и suspend-функция</h1>
+<ul><li>CoroutineScope предоставляет контекст для launch и async.</li><li>Сам модификатор suspend не предоставляет receiver CoroutineScope.</li><li>coroutineScope создаёт область и возвращает результат после завершения детей.</li></ul>
+<pre><code class="language-kotlin">suspend fun summary(): List&lt;String&gt; = coroutineScope {
+    val a = async { read(&quot;A&quot;) }
+    val b = async { read(&quot;B&quot;) }
+    listOf(a.await(), b.await())
+}</code></pre>
+
+<div class="notes">Отличать объект CoroutineScope и suspend-функцию coroutineScope. Не создавать Job без родителя внутри операции.</div>
+</div>
+<div id="context" class="step slide" data-x="7700" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Что находится в контексте</h1>
+<ul><li>Job связывает задачу с её жизненным циклом и родителем.</li><li>Dispatcher определяет, как планируется исполнение продолжения.</li><li>CoroutineName помогает читать журнал и отладчик.</li></ul>
+<pre><code class="language-kotlin">launch(Dispatchers.Default + CoroutineName(&quot;worker&quot;)) {
+    println(currentCoroutineContext())
+}</code></pre>
+
+<div class="notes">demo 02-context. Контекст ребёнка наследуется; builder создаёт его собственный Job.</div>
+</div>
+<div id="dispatchers" class="step slide" data-x="8800" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Выбор диспетчера</h1>
+<ul><li>Без явного выбора наследуем dispatcher области.</li><li>Default — вычисления; IO — блокирующие операции ввода-вывода.</li><li>withContext выполняет блок в изменённом контексте и возвращает его результат.</li><li>Default и IO могут использовать общие потоки; новое имя потока не гарантируется.</li></ul>
+<pre><code class="language-kotlin">val text = withContext(Dispatchers.IO) {
+    java.io.File(path).readText()
+}</code></pre>
+
+<div class="notes">Объяснить только блокирующий участок. Неблокирующие Java callbacks сами по себе не требуют IO.</div>
+</div>
+<div id="blocking" class="step slide" data-x="9900" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>suspend не исправляет Thread.sleep</h1>
+<ul><li>delay приостанавливает корутину; sleep блокирует поток.</li><li>Блокирующую реализацию можно перенести на IO, но это не превращает её в неблокирующую.</li><li>Отмена не обязана прерывать произвольный блокирующий вызов.</li></ul>
+<pre><code class="language-kotlin">suspend fun badWait() { Thread.sleep(1000) }
+suspend fun cooperativeWait() { delay(1000) }</code></pre>
+
+<div class="notes">demo 02-context. Проверяем порядок событий, не точное число миллисекунд.</div>
+</div>
+<div id="job-states" class="step slide" data-x="11000" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Жизненный цикл Job</h1>
+<ul><li>Обычно задача создаётся Active; LAZY позволяет начать с New.</li><li>Completing: тело завершено, дети ещё работают.</li><li>Cancelling: отмена запрошена, задача и дети ещё завершаются.</li></ul>
+<div class="diagram">New → Active → Completing → Completed<br><small>Из New, Active или Completing возможна отмена:</small><br>Cancelling → Cancelled</div>
+<div class="notes">32–42. demo 03-job. Из Completing тоже возможен переход в Cancelling; ошибка не создаёт отдельного конечного состояния Failed.</div>
+</div>
+<div id="job-flags" class="step slide" data-x="12100" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Что видно через флаги Job</h1>
+<table><thead><tr><th>Состояние</th><th>isActive</th><th>isCompleted</th><th>isCancelled</th></tr></thead><tbody>
+<tr><td>New</td><td>false</td><td>false</td><td>false</td></tr>
+<tr><td>Active / Completing</td><td>true</td><td>false</td><td>false</td></tr>
+<tr><td>Cancelling</td><td>false</td><td>false</td><td>true</td></tr>
+<tr><td>Cancelled</td><td>false</td><td>true</td><td>true</td></tr>
+<tr><td>Completed</td><td>false</td><td>true</td><td>false</td></tr></tbody></table><p>Приостановленная корутина может иметь активный Job.</p>
+<div class="notes">Три чтения флагов не являются атомарным снимком при конкурентных переходах. В демо переходы удерживаются явными сигналами.</div>
+</div>
+<div id="cancel" class="step slide" data-x="13200" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Отмена и завершение</h1>
+<ul><li>cancel запрашивает отмену и не ждёт окончания.</li><li>join ждёт завершения; cancelAndJoin выполняет оба действия.</li><li>Отменённая задача может ещё выполнять finally.</li></ul>
+<pre><code class="language-kotlin">job.cancel()
+// здесь очистка ещё может продолжаться
+job.join()
+check(job.isCompleted)</code></pre>
+
+<div class="notes">demo 04-cancel. Собственная отмена ребёнка не является ошибкой, отменяющей родителя.</div>
+</div>
+<div id="cooperation" class="step slide" data-x="14300" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Отмена требует сотрудничества</h1>
+<ul><li>Отменяемые suspend-функции обнаруживают отмену при ожидании.</li><li>В вычислительном цикле проверяем ensureActive или isActive.</li><li>yield дополнительно даёт другим корутинам возможность выполнить работу.</li></ul>
+<pre><code class="language-kotlin">while (true) {
+    currentCoroutineContext().ensureActive()
+    computeNextChunk()
+}</code></pre>
+
+<div class="notes">42–57. Практика 2. Задачу вычисления запускаем на Default; отмену посылает другая корутина.</div>
+</div>
+<div id="cleanup" class="step slide" data-x="15400" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Очистка при любом завершении</h1>
+<ul><li>Закрываем ресурс в finally или use.</li><li>Обычная очистка выполняется и после отмены.</li><li>Для необходимой suspend-очистки допустим короткий блок NonCancellable.</li></ul>
+<pre><code class="language-kotlin">try {
+    process(resource)
+} finally {
+    resource.close()
+}</code></pre>
+
+<div class="notes">Не оборачивать всю работу в NonCancellable. Бесконечное ожидание в cleanup также мешает завершению.</div>
+</div>
+<div id="timeout" class="step slide" data-x="16500" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Тайм-аут использует отмену</h1>
+<ul><li>withTimeout выбрасывает TimeoutCancellationException.</li><li>withTimeoutOrNull возвращает null при собственном тайм-ауте.</li><li>Код, игнорирующий отмену, не обязан немедленно остановиться.</li></ul>
+<pre><code class="language-kotlin">val value = withTimeoutOrNull(1000) {
+    read(&quot;remote&quot;)
+}
+println(value ?: &quot;timeout&quot;)</code></pre>
+
+<div class="notes">Тайм-аут не убивает поток. В задании вычислительный цикл выполняется на Default.</div>
+</div>
+<div id="practice-2" class="step slide" data-x="17600" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 2: остановить вычисление</h1>
+<ul><li>После ready запустить цикл с обнаружением отмены.</li><li>Ресурс закрыть ровно один раз в finally.</li><li>Проверить cancelAndJoin и тайм-аут.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 04-cancel&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/TaskExercises.kt">TaskExercises.kt</a></p>
+<div class="notes">Файл TaskExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="failure" class="step slide" data-x="18700" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Ошибка в дереве задач</h1>
+<ul><li>Исключение ребёнка, кроме CancellationException, отменяет обычного родителя.</li><li>Отмена родителя останавливает остальных детей.</li><li>coroutineScope выходит с ошибкой после завершения дочерней работы.</li></ul>
+<div class="diagram">coroutineScope ✕<br>├── клиент A: ошибка ✕<br>└── клиент B: отмена → finally</div>
+<div class="notes">57–70. demo 05-failure. Падение дочернего async отменяет обычный scope даже без вызова await.</div>
+</div>
+<div id="catch" class="step slide" data-x="19800" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Граница обработки исключения</h1>
+<ul><li>Перехват внутри launch обрабатывает исключение его работы.</li><li>Перехват вокруг coroutineScope обрабатывает сбой общей операции.</li><li>join не возвращает исходную ошибку job; await выдаёт ошибку Deferred.</li></ul>
+<pre><code class="language-kotlin">try {
+    coroutineScope { launch { fail() } }
+} catch (e: ClientFailure) {
+    println(&quot;operation failed&quot;)
+}</code></pre>
+
+<div class="notes">try { launch { fail() } } не охватывает последующее исполнение тела launch. await catch не восстанавливает отменённого родителя.</div>
+</div>
+<div id="supervision" class="step slide" data-x="20900" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Независимые клиенты</h1>
+<ul><li>supervisorScope не отменяет соседей при ошибке одного ребёнка.</li><li>Обработку исключения всё равно определяем внутри каждого клиента.</li><li>Отмена всей области по-прежнему отменяет всех детей.</li></ul>
+<pre><code class="language-kotlin">supervisorScope {
+    launch {
+        try { serveClient() }
+        catch (e: CancellationException) { throw e }
+        catch (e: ClientFailure) { log(e) }
+    }
+}</code></pre>
+
+<div class="notes">SupervisorJob даёт аналогичную политику родительства; создание scope с ним требует явного владельца и завершения. Handler не восстанавливает упавшую задачу.</div>
+</div>
+<div id="completion" class="step slide" data-x="22000" data-y="0">
+<p class="topic">Выполнение и задачи</p>
+<h1>Три сценария завершения</h1>
+<table><tr><th>Причина</th><th>Дочерние задачи</th><th>Очистка</th></tr>
+<tr><td>Нормальный возврат</td><td>Ожидаем завершения</td><td>finally / use</td></tr>
+<tr><td>Отмена</td><td>Запрашиваем отмену</td><td>finally / use</td></tr>
+<tr><td>Ошибка в обычном scope</td><td>Отменяем остальных</td><td>finally / use</td></tr></table><p>CancellationException передаём дальше при перехвате ошибок.</p>
+<div class="notes">Не смешивать ошибку операции и штатную отмену. 70–85 практика 3, 85–90 вопросы по дереву задач.</div>
+</div>
+<div id="practice-3" class="step slide" data-x="23100" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 3: два режима обработки</h1>
+<ul><li>Общая операция: ошибка одного прекращает остальных.</li><li>Независимые клиенты: обработать ClientFailure локально.</li><li>В обоих режимах внешняя отмена останавливает работу.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 05-failure&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/TaskExercises.kt">TaskExercises.kt</a></p>
+<div class="notes">Файл TaskExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="callbacks" class="step slide" data-x="24200" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Операция Java и её callback</h1>
+<ul><li>accept, connect, read и write запускают операцию и возвращают управление.</li><li>CompletionHandler получает результат через completed или ошибку через failed.</li><li>Callback может выполниться на другом потоке; Future.get здесь не используем.</li></ul>
+<div class="diagram">Корутина: регистрация ──┐&nbsp;&nbsp;&nbsp;&nbsp;┌─ продолжение<br>Java I/O: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ операция → callback ─┘</div>
+<div class="notes">0–8. Открыть AsyncSockets.kt и Protocol.kt; сетевые демо выполняются только на localhost.</div>
+</div>
+<div id="continuation" class="step slide" data-x="25300" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Continuation: продолжение вычисления</h1>
+<ul><li>Продолжение принимает результат или исключение и позволяет продолжить вычисление.</li><li>Один вызов ожидания завершается один раз.</li><li>Сам callback не означает немедленного исполнения следующей строки корутины.</li></ul>
+<pre><code class="language-kotlin">continuation.resume(value)
+// либо
+continuation.resumeWithException(error)</code></pre>
+
+<div class="notes">8–20. Не вводим внутренний ABI компилятора. Callback может завершиться и синхронно.</div>
+</div>
+<div id="bridge" class="step slide" data-x="26400" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>От callback к suspend</h1>
+<ul><li>suspendCoroutine объясняет механизм, но сам не связывает ожидание с отменой Job.</li><li>suspendCancellableCoroutine предоставляет отменяемое продолжение.</li><li>В completed передаём результат, в failed — исключение.</li></ul>
+<pre><code class="language-kotlin">suspend fun AsynchronousSocketChannel.connectAwait(address: SocketAddress) {
+    awaitCallback&lt;Void?&gt;(this) { handler -&gt;
+        connect(address, Unit, handler)
+    }
+}</code></pre>
+
+<div class="notes">Полный код generic-моста — AsyncSockets.kt.</div>
+</div>
+<div id="cancel-io" class="step slide" data-x="27500" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Отмена внешней операции</h1>
+<ul><li>invokeOnCancellation связывает отмену корутины с внешним API.</li><li>В нашем контракте отмена закрывает сокет целиком.</li><li>Закрытие затрагивает все ожидающие операции на том же сокете.</li></ul>
+<pre><code class="language-kotlin">suspendCancellableCoroutine&lt;Int&gt; { continuation -&gt;
+    continuation.invokeOnCancellation { closeQuietly() }
+    // регистрация read с CompletionHandler
+}</code></pre>
+
+<div class="notes">Обработчик отмены может вызываться конкурентно с callback. closeQuietly не должен выбрасывать ошибку наружу.</div>
+</div>
+<div id="race" class="step slide" data-x="28600" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Callback завершился — результат ещё не получен</h1>
+<ul><li>completed передаёт результат continuation.</li><li>Dispatcher планирует продолжение; до его исполнения Job может быть отменён.</li><li>При отмене ожидавшая функция может выбросить CancellationException вместо возврата результата.</li></ul>
+<div class="diagram">completed(resource) → очередь dispatcher<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓ cancel<br>вызывающий код ресурс не получил</div>
+<div class="notes">Показать AdapterChecks.kt: QueuedDispatcher удерживает продолжение, тайминги ОС не нужны.</div>
+</div>
+<div id="resource" class="step slide" data-x="29700" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Кто закроет принятый сокет?</h1>
+<ul><li>До передачи результата за ресурс отвечает обёртка.</li><li>После возврата acceptAwait за соединение отвечает вызывающий код.</li><li>Если отмена сорвала передачу результата, закрываем его в onCancellation у resume.</li></ul>
+<pre><code class="language-kotlin">continuation.resume(accepted) { _, undelivered, _ -&gt;
+    undelivered.closeQuietly()
+}</code></pre>
+
+<div class="notes">Разобрать awaitResource. После accept обработчик запускается UNDISPATCHED, чтобы войти в use до возможной отмены до старта.</div>
+</div>
+<div id="socket-contract" class="step slide" data-x="30800" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Сокет читает байты</h1>
+<ul><li>Одна операция read может вернуть часть сообщения; -1 означает EOF.</li><li>write тоже может записать только часть буфера.</li><li>Разрешены одновременно одно чтение и одна запись.</li><li>Границы сообщений задаёт протокол: длина + UTF-8. Готовый Protocol.kt обрабатывает framing.</li></ul>
+
+<div class="notes">20–40 практика 4. EOF внутри кадра — ошибка. Не использовать buffer до фактического завершения I/O.</div>
+</div>
+<div id="practice-4" class="step slide" data-x="31900" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 4: своё отменяемое чтение</h1>
+<ul><li>Результат completed — Int, включая EOF -1.</li><li>failed и ошибка регистрации передаются вызывающему коду.</li><li>Отмена закрывает сокет и завершает ожидающую задачу.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 06-sockets&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/SocketExercise.kt">SocketExercise.kt</a></p>
+<div class="notes">Файл SocketExercise.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="server" class="step slide" data-x="33000" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Сервер как дерево задач</h1>
+<ul><li>Listener принадлежит задаче сервера; соединение — обработчику клиента.</li><li>EOF завершает одного клиента; его ошибка обрабатывается локально.</li><li>Отмена сервера прекращает accept, отменяет обработчики и закрывает соединения.</li></ul>
+<div class="diagram">Сервер / listener<br>├── клиент 1 / socket → EOF → use.close<br>└── клиент 2 / socket → отмена → use.close</div>
+<div class="notes">40–47 demo 07-server. Сначала успешный запрос, затем клиент с ожидающим чтением. Проверить закрытие всех ресурсов.</div>
+</div>
+<div id="channel" class="step slide" data-x="34100" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Channel: передать значение другой задаче</h1>
+<ul><li>send отправляет значение, receive получает; for читает до конца канала.</li><li>Ёмкость 0: отправитель и получатель встречаются без буфера.</li><li>Ограниченный буфер: при заполнении send приостанавливается.</li></ul>
+<pre><code class="language-kotlin">val channel = Channel&lt;String&gt;(capacity = 1)
+launch { channel.send(&quot;hello&quot;); channel.close() }
+for (message in channel) println(message)</code></pre>
+
+<div class="notes">47–60 demo 08-channel, затем практика 5. Демо фиксирует полный буфер до появления receive.</div>
+</div>
+<div id="channel-close" class="step slide" data-x="35200" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Закрытие и отмена канала</h1>
+<ul><li>close запрещает новые отправки; уже отправленные значения можно дочитать.</li><li>cancel прекращает приём и отбрасывает оставшиеся значения.</li><li>После close отдельно ждём завершения потребителя.</li><li>Отмена потребителя сама по себе не задаёт полный жизненный цикл остальных участников.</li></ul>
+
+<div class="notes">Производитель владеет нормальным закрытием; родитель управляет отменой всего конвейера. При send, уже ожидающем до close, есть отдельная семантика: в нашем примере закрываем после последнего send.</div>
+</div>
+<div id="channel-workers" class="step slide" data-x="36300" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Канал не рассылает каждому</h1>
+<ul><li>Несколько отправителей могут передавать значения одному получателю.</li><li>При нескольких получателях каждое значение получает один из них.</li><li>Канал с несколькими получателями распределяет работу, а не копирует её всем.</li></ul>
+<div class="diagram">A ─┐&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;┌→ worker 1<br>&nbsp;&nbsp;&nbsp;├→ Channel ┤<br>B ─┘&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└→ worker 2</div>
+<div class="notes">Короткий вопрос: получат ли оба worker каждое сообщение? Нет. Дополнительный поток задач на каждый элемент не нужен.</div>
+</div>
+<div id="practice-5" class="step slide" data-x="37400" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 5: ограниченный канал</h1>
+<ul><li>Запустить отправку и потребление в одной области.</li><li>Отправитель закрывает канал после данных.</li><li>Вернуть все значения в порядке отправки, включая пустой вход.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 08-channel&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/CommunicationExercises.kt">CommunicationExercises.kt</a></p>
+<div class="notes">Файл CommunicationExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="actor" class="step slide" data-x="38500" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Actor: сообщения и собственное состояние</h1>
+<ul><li>Одна корутина обрабатывает mailbox и владеет изменяемым состоянием.</li><li>Используем готовый builder actor, возвращающий SendChannel.</li><li>ObsoleteCoroutinesApi: известные недостатки дизайна, API предполагает переработку.</li></ul>
+<pre><code class="language-kotlin">@OptIn(ObsoleteCoroutinesApi::class)
+val counter = actor&lt;Int&gt;(capacity = 2) {
+    var total = 0
+    for (delta in channel) total += delta
+}</code></pre>
+
+<div class="notes">60–73 demo 09-actor. Состояние не отдаём вызывающему коду и не захватываем для прямого изменения.</div>
+</div>
+<div id="actor-reply" class="step slide" data-x="39600" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Запрос снимка — тоже сообщение</h1>
+<ul><li>Add изменяет состояние; Snapshot просит сформировать неизменяемый ответ.</li><li>CompletableDeferred переносит ответ к отправителю запроса.</li><li>Закрытие mailbox даёт дочитать сообщения; отмена прерывает обработку.</li></ul>
+<pre><code class="language-kotlin">when (message) {
+    is Add -&gt; total += message.amount
+    is Snapshot -&gt; message.reply.complete(Stats(total))
+}</code></pre>
+
+<div class="notes">Практика 6: эта ветка дана на слайде для последующего разбора решения. Порядок нескольких конкурентных отправителей заранее не фиксируем. Запрашивающий может прекратить await по отмене.</div>
+</div>
+<div id="practice-6" class="step slide" data-x="40700" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 6: ответить снимком</h1>
+<ul><li>Реализовать Snapshot в готовом actor.</li><li>Снимок отражает предшествующие обработанные Add.</li><li>Последующие Add не меняют выданный Stats.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 09-actor&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/CommunicationExercises.kt">CommunicationExercises.kt</a></p>
+<div class="notes">Файл CommunicationExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="flow" class="step slide" data-x="41800" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Flow: последовательность значений</h1>
+<ul><li>flow описывает получение значений; emit выдаёт элемент, collect запускает сбор.</li><li>Блок flow выполняется заново для каждого collect.</li><li>По умолчанию источник и обработка элементов выполняются последовательно.</li></ul>
+<pre><code class="language-kotlin">val numbers = flow {
+    for (n in 1..10) emit(n)
+}
+numbers.collect { println(it) }</code></pre>
+
+<div class="notes">73–85 demo 10-flow. Холодность относится к flow; интерфейс Flow также имеет горячие реализации, их сейчас не изучаем.</div>
+</div>
+<div id="flow-stop" class="step slide" data-x="42900" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Операторы и прекращение сбора</h1>
+<ul><li>map преобразует элементы; filter отбирает; take ограничивает число.</li><li>Без дополнительной буферизации медленный collector замедляет источник.</li><li>finally освобождает ресурс при завершении, ошибке и прекращении сбора.</li></ul>
+<pre><code class="language-kotlin">flow {
+    try { for (n in 1..100) emit(n) }
+    finally { println(&quot;source finished&quot;) }
+}.filter { it % 2 == 0 }.take(3).collect(::println)</code></pre>
+
+<div class="notes">Мини-задание: первые 3 чётных, источник доходит только до 6. Два сбора — два выполнения блока. Сетевой flow открывает отдельный сокет на каждый collect.</div>
+</div>
+<div id="practice-flow" class="step slide" data-x="44000" data-y="0">
+<p class="topic">Практика</p>
+<h1>Задание 7: первые три чётных</h1>
+<ul><li>Вернуть Flow, не собирая весь вход.</li><li>Получить 2, 4, 6 и остановить источник на 6.</li><li>Проверить finally и повторный сбор.</li></ul>
+<pre><code class="language-kotlin">./gradlew run --args=&#x27;exercise 10-flow&#x27;</code></pre>
+<p class="source"><a href="kotlin-coroutines-lab/src/main/kotlin/lab/CommunicationExercises.kt">CommunicationExercises.kt</a></p>
+<div class="notes">Файл CommunicationExercises.kt. Условия: kotlin-coroutines-lab/exercises/README.md. Решение в преподавательском проекте.</div>
+</div>
+<div id="choose" class="step slide" data-x="45100" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Механизмы сочетаются</h1>
+<table><tr><th>Задача</th><th>Средство</th></tr>
+<tr><td>Дождаться одной операции</td><td>suspend-функция</td></tr>
+<tr><td>Передавать элементы между задачами</td><td>Channel</td></tr>
+<tr><td>Обрабатывать сообщения, владея состоянием</td><td>actor</td></tr>
+<tr><td>Получать и преобразовывать последовательность</td><td>Flow</td></tr></table><p>Для каждого ресурса и каждой задачи должен быть понятен владелец.</p>
+<div class="notes">85–90. Применить к большой домашке: источники, обработчики, снимки. Не требуем конкретной архитектуры реализации.</div>
+</div>
+<div id="references" class="step slide" data-x="46200" data-y="0">
+<p class="topic">Свои suspend-функции</p>
+<h1>Исходники и документация</h1>
+<ul>
+<li><a href="kotlin-coroutines-lab/README.md">Студенческий проект и команды запуска</a></li>
+<li><a href="kotlin-coroutines-instructor/PLAN.md">Сценарий и ответы преподавателя</a></li>
+<li><a href="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-job/">Job</a> · <a href="https://kotlinlang.org/docs/exception-handling.html">Ошибки</a></li>
+<li><a href="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/suspend-cancellable-coroutine.html">suspendCancellableCoroutine</a></li>
+<li><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/channels/AsynchronousSocketChannel.html">Java sockets</a> · <a href="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.channels/actor.html">actor</a> · <a href="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/-flow/">Flow</a></li>
+</ul>
+<div class="notes">Версии практикума: JDK 21, Kotlin 2.2.20, coroutines 1.10.2. Веб-справочник может показывать новую версию.</div>
+</div>
+<div id="overview" class="step" data-x="23650" data-y="0" data-scale="55.9"></div>
+</div>
+<nav id="topics" hidden aria-label="Темы занятия"><h2>Корутины: темы</h2><ul><li><a href="#/start">Корутины: от suspend до сервера</a></li><li><a href="#/suspension">Ожидание без занятого потока</a></li><li><a href="#/suspend">Что означает suspend</a></li><li><a href="#/builders">Запустить и дождаться</a></li><li><a href="#/practice-1">Задание 1: два независимых чтения</a></li><li><a href="#/tree">Задачи образуют дерево</a></li><li><a href="#/scope">Scope и suspend-функция</a></li><li><a href="#/context">Что находится в контексте</a></li><li><a href="#/dispatchers">Выбор диспетчера</a></li><li><a href="#/blocking">suspend не исправляет Thread.sleep</a></li><li><a href="#/job-states">Жизненный цикл Job</a></li><li><a href="#/job-flags">Что видно через флаги Job</a></li><li><a href="#/cancel">Отмена и завершение</a></li><li><a href="#/cooperation">Отмена требует сотрудничества</a></li><li><a href="#/cleanup">Очистка при любом завершении</a></li><li><a href="#/timeout">Тайм-аут использует отмену</a></li><li><a href="#/practice-2">Задание 2: остановить вычисление</a></li><li><a href="#/failure">Ошибка в дереве задач</a></li><li><a href="#/catch">Граница обработки исключения</a></li><li><a href="#/supervision">Независимые клиенты</a></li><li><a href="#/completion">Три сценария завершения</a></li><li><a href="#/practice-3">Задание 3: два режима обработки</a></li><li><a href="#/callbacks">Операция Java и её callback</a></li><li><a href="#/continuation">Continuation: продолжение вычисления</a></li><li><a href="#/bridge">От callback к suspend</a></li><li><a href="#/cancel-io">Отмена внешней операции</a></li><li><a href="#/race">Callback завершился — результат ещё не получен</a></li><li><a href="#/resource">Кто закроет принятый сокет?</a></li><li><a href="#/socket-contract">Сокет читает байты</a></li><li><a href="#/practice-4">Задание 4: своё отменяемое чтение</a></li><li><a href="#/server">Сервер как дерево задач</a></li><li><a href="#/channel">Channel: передать значение другой задаче</a></li><li><a href="#/channel-close">Закрытие и отмена канала</a></li><li><a href="#/channel-workers">Канал не рассылает каждому</a></li><li><a href="#/practice-5">Задание 5: ограниченный канал</a></li><li><a href="#/actor">Actor: сообщения и собственное состояние</a></li><li><a href="#/actor-reply">Запрос снимка — тоже сообщение</a></li><li><a href="#/practice-6">Задание 6: ответить снимком</a></li><li><a href="#/flow">Flow: последовательность значений</a></li><li><a href="#/flow-stop">Операторы и прекращение сбора</a></li><li><a href="#/practice-flow">Задание 7: первые три чётных</a></li><li><a href="#/choose">Механизмы сочетаются</a></li><li><a href="#/references">Исходники и документация</a></li></ul><p>Esc — закрыть.</p></nav>
+<div class="impress-progressbar"><div></div></div>
+<div class="impress-progress"></div>
+<a class="ov" href="#/overview">Обзор</a>
+<a class="ov topics-link" href="#topics" id="topics-toggle">Темы · T</a>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script>
+    if (window.hljs) { hljs.highlightAll(); }
+</script>
+<script src="js/impress.js"></script>
+<script>
+    impress().init();
+    const topics = document.getElementById('topics');
+    document.getElementById('topics-toggle').addEventListener('click', function (event) {
+        event.preventDefault();
+        topics.hidden = !topics.hidden;
+    });
+    topics.addEventListener('click', function (event) {
+        if (event.target.closest('a')) { topics.hidden = true; }
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.code === 'KeyT') { topics.hidden = !topics.hidden; }
+        if (event.key === 'Escape') { topics.hidden = true; }
+    });
+</script>
+</body>
+</html>
