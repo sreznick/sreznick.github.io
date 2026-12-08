@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1024" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Корутины: состояние и потоки. Введение в Groovy</title>
+
+    <link href="//fonts.googleapis.com/css?family=Open+Sans:regular,semibold,italic,italicsemibold|PT+Sans:400,700,400italic,700italic|PT+Serif:400,700,400italic,700italic" rel="stylesheet" />
+
+    <link href="css/impress-demo.css" rel="stylesheet" />
+    <link href="css/impress-common.css" rel="stylesheet" />
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/default.min.css">
+
+    <style>
+        .slide {
+            font-size: 27px;
+            line-height: 1.3;
+            letter-spacing: -.5px;
+        }
+
+        .slide h1 {
+            font-size: 40px;
+            line-height: 1.15;
+            margin: 0 0 .5em;
+            text-align: left;
+        }
+
+        .slide ul,
+        .slide ol {
+            margin: 0;
+            padding-left: 1.1em;
+        }
+
+        .slide li {
+            margin: .25em 0;
+        }
+
+        .slide p {
+            margin: .6em 0 0;
+        }
+
+        .slide pre {
+            margin: 0 0 12px;
+            letter-spacing: 0;
+            text-shadow: none;
+        }
+
+        .slide pre code.hljs {
+            padding: 12px 16px;
+            font-size: 17px;
+            line-height: 1.35;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .slide pre.small code.hljs {
+            font-size: 15.5px;
+        }
+
+        .slide code:not(.hljs) {
+            background: #e2e8f0;
+            color: #1e293b;
+            padding: 0 .3em;
+            border-radius: 4px;
+            font-size: .85em;
+            letter-spacing: 0;
+        }
+
+        .slide.section code:not(.hljs),
+        .slide.title code:not(.hljs) {
+            background: rgba(255,255,255,.28);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .slide table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 22px;
+            line-height: 1.25;
+        }
+
+        .slide th,
+        .slide td {
+            border-bottom: 1px solid #ccc;
+            padding: 6px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .slide th {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .slide .hl {
+            color: #b91c1c;
+        }
+
+        .slide.section {
+            background: linear-gradient(135deg,#7c3aed,#db2777);
+            color: #fff;
+            text-shadow: none;
+        }
+
+        .slide.section h1 {
+            color: #fff;
+            font-size: 50px;
+        }
+
+        .slide.section .num {
+            position: absolute;
+            right: 40px;
+            top: 0;
+            font-size: 200px;
+            font-weight: 700;
+            opacity: .18;
+            line-height: 1;
+        }
+
+        .slide.title .hint {
+            font-size: 20px;
+            color: #999;
+            margin-top: 40px;
+        }
+
+        .notes {
+            display: none;
+        }
+
+        .ov {
+            pointer-events: auto;
+            position: fixed;
+            left: 14px;
+            bottom: 12px;
+            color: #93c5fd;
+            font-size: 14px;
+            text-decoration: none;
+            z-index: 10;
+        }
+
+        #overview {
+            background: none!important;
+            border: 0!important;
+            box-shadow: none!important;
+            pointer-events: none;
+        }
+    </style>
+
+    <style>
+        .slide .topic {
+            margin: 0 0 12px;
+            font-size: 15px;
+            line-height: 1.2;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            opacity: .75;
+        }
+        .slide.section h1 { font-size: 40px; }
+        .slide pre { margin-top: 18px; }
+        .slide pre code,
+        .slide pre code:not(.hljs) {
+            display: block;
+            padding: 12px 16px;
+            font: 17px/1.35 monospace;
+            white-space: pre;
+            border-radius: 8px;
+            background: #f3f3f3;
+            color: #252525;
+            letter-spacing: 0;
+        }
+        #topics {
+            pointer-events: auto;
+            position: fixed;
+            inset: 8vh 10vw;
+            z-index: 20;
+            overflow: auto;
+            padding: 28px;
+            background: #fff;
+            color: #1e293b;
+            border: 1px solid #94a3b8;
+            border-radius: 10px;
+            box-shadow: 0 0 0 20vw rgba(0,0,0,.6);
+            font: 20px/1.5 Arial, sans-serif;
+        }
+        #topics[hidden] { display: none; }
+        #topics ul { columns: 2; }
+        #topics a { color: #5b21b6; }
+        #topics h2 { font-size: 26px; }
+        .topics-link { left: auto; right: 14px; }
+        @media print {
+            #topics, .ov { display: none!important; }
+        }
+    </style>
+    <style>
+        .slide.chapter {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: linear-gradient(135deg, #082f49, #0369a1 60%, #0891b2);
+            border-top: 12px solid #67e8f9;
+            color: #fff;
+            text-shadow: none;
+        }
+        .slide.chapter .topic {
+            color: #a5f3fc;
+            opacity: 1;
+            font-size: 22px;
+            letter-spacing: 3px;
+            margin-bottom: 30px;
+        }
+        .slide.chapter h1 {
+            font-size: 96px;
+            line-height: 1.05;
+            font-weight: 700;
+            margin: 0 0 35px;
+        }
+        .slide.chapter .chapter-description {
+            font-size: 32px;
+            line-height: 1.45;
+            color: #cffafe;
+        }
+    </style>
+<style>
+.slide .diagram { margin-top:24px; padding:20px; background:#e0f2fe; color:#0c4a6e; border-radius:10px; font:23px/1.5 monospace; white-space:nowrap; }
+.slide .diagram small { font:20px/1.4 Arial,sans-serif; white-space:normal; }
+.slide .source { font-size:19px; }
+.slide a { color:#93c5fd; }
+
+.slide pre code, .slide pre code:not(.hljs) { display:block; padding:12px 16px; font:17px/1.35 monospace; white-space:pre-wrap; overflow-wrap:anywhere; background:#f1f5f9; color:#111827; border-radius:8px; }
+.slide table { width:100%; border-collapse:collapse; font-size:23px; margin-top:20px; }
+.slide td, .slide th { border-bottom:1px solid #64748b; padding:12px 10px; text-align:left; }
+.slide .diagram { font-size:22px; }
+.slide .diagram.groovy { background:#f3e8ff; color:#581c87; }
+</style></head>
+
+<body class="impress-not-supported">
+<div class="fallback-message">
+    <p>Ваш браузер <b>не поддерживает возможности, необходимые для impress.js</b>, поэтому показана упрощённая версия презентации.</p>
+    <p>Лучше всего использовать свежие <b>Chrome</b>, <b>Safari</b> или <b>Firefox</b>.</p>
+</div>
+<div id="impress" data-transition-duration="1000" data-width="1024" data-height="768"
+     data-max-scale="3" data-min-scale="0" data-perspective="1000">
+<div id="start" class="step slide" data-x="0" data-y="0">
+<p class="topic">Занятие 12</p>
+<h1>Корутины: состояние и потоки. Введение в Groovy</h1>
+<ul><li>Продолжаем после готовых suspend-сокетов.</li><li>Кому принадлежит состояние? Кто получает каждое значение?</li><li>В конце: как JVM исполняет динамические вызовы и DSL.</li></ul><p class="source"><a href="kotlin-flow-groovy-lab/README.md">Практикум</a> · <a href="kotlin-flow-groovy-lab.tgz">Архив для студентов</a> · <a href="kotlin-flow-groovy-instructor/PLAN.md">Сценарий преподавателя</a></p>
+<div class="notes">Две пары по 90 минут. Готовые адаптеры не переписываем. Groovy — последние 35 минут.</div>
+</div>
+<div id="route" class="step slide" data-x="1100" data-y="0">
+<p class="topic">Маршрут</p>
+<h1>От соединения к обработке событий</h1>
+<div class="diagram">socket → coroutine → Channel → обработчик<br>состояние → StateFlow → наблюдатели<br>события → SharedFlow → подписчики</div>
+<div class="diagram groovy"><small>Введение в Groovy</small><br>правила → Groovy Script → динамические вызовы</div>
+<p>Одни и те же логи: обработка, статистика, наблюдение и настройка правил.</p>
+</div>
+<div id="server" class="step slide" data-x="2200" data-y="0">
+<p class="topic">Продолжение</p>
+<h1>Сервер — дерево задач</h1>
+<ul><li>Задача serving принимает соединения и запускает дочерние обработчики.</li><li>serving.cancelAndJoin() отменяет её и обработчики, затем ждёт их завершения.</li><li>Отмена acceptAwait закрывает listener; use в обработчике закрывает соединение.</li><li>Обработчик логирует обычную ошибку клиента. Если он поймал CancellationException, выполняет throw e. Исключение выходит из тела launch; корутина обработчика завершается отменённой.</li></ul>
+<pre><code class="language-kotlin">val peer = listener.acceptAwait()
+launch(start = CoroutineStart.UNDISPATCHED) {
+    peer.use { handle(it) }
+}</code></pre>
+<div class="notes">В serverDemo отменяем Job serving. Отмена распространяется вниз через supervisorScope к обработчикам. Адаптер acceptAwait закрывает listener через invokeOnCancellation; внешний use также гарантирует его закрытие при выходе из serverDemo. Каждый обработчик закрывает своё соединение через use. catch (e: CancellationException) { throw e } не даёт следующему catch (Exception) поглотить отмену: исключение выходит из тела launch, и корутина завершается отменённой. Отмена отдельного обработчика сама по себе не отменяет родителя и соседей. UNDISPATCHED нужен, чтобы войти в use до приостановки. Запуск demo 01-server.</div>
+</div>
+<div id="queue-load" class="step slide" data-x="3300" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Если источник быстрее обработчика</h1>
+<div class="diagram">источник → [очередь] → обработчик<br>1200 сообщений/с       1000 сообщений/с</div><ul><li>Пока очередь не заполнена, её длина растёт на 200 сообщений в секунду.</li><li>Очередь на 1000 сообщений заполнится за 5 секунд.</li><li>Буфер сглаживает короткий всплеск, но не устраняет постоянную нехватку производительности.</li></ul>
+<div class="notes">Числа — упрощённая модель: постоянные скорости, пустая очередь в начале, одинаковая стоимость сообщений. Производительность обработки не растёт от увеличения очереди. Спросить: поможет ли удвоить буфер? Только отложит момент заполнения.</div>
+</div>
+<div id="queue-latency" class="step slide" data-x="4400" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Асинхронность не устраняет ожидание</h1>
+<div class="diagram">полная очередь → отправитель приостановлен<br>его результат нужен другим → они тоже ждут</div><ul><li>Корутина приостанавливается на отправке; код после неё пока не выполняется.</li><li>Корутины, ожидающие её результат, ответ или завершение через await/join, тоже не могут продолжить работу.</li><li>Потоки свободны для независимых задач. Но цепочка зависимых операций стоит.</li><li>Очереди по-прежнему добавляют задержку: 1000 сообщений перед обработчиком со скоростью 1000/с — примерно секунда.</li></ul>
+<div class="notes">Асинхронность корутин не устраняет нехватку производительности. Отправитель приостановлен до появления места; зависимые корутины могут приостановиться на await, join или получении ответа. Поток при этом не занят ожиданием. Это ожидание зависимостей, не обязательно взаимная блокировка (deadlock): обработчик может освободить место и возобновить цепочку. Полная задержка складывается из ожидания и обработки на каждом этапе. Числовая оценка относится к FIFO и постоянной скорости обработки, а не к любому планировщику. Конечная ёмкость ограничивает число элементов внутри очереди; она сама по себе не гарантирует максимальное время ответа: обработчик может остановиться, а отправители — ждать снаружи.</div>
+</div>
+<div id="queue-pressure" class="step slide" data-x="5500" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Ожидание распространяется к источнику</h1>
+<div class="diagram">источник → [Q₁] → разбор → [Q₂] → запись<br>               ← ожидание ← медленная запись</div><ol><li>Запись замедлилась; Q₂ заполнилась.</li><li>Разбор ждёт места в Q₂ и перестаёт забирать сообщения из Q₁.</li><li>Q₁ заполняется; источник вынужден ждать или отказывать в приёме.</li></ol><p>Такое ограничение скорости источника называют <b>обратным давлением</b> — backpressure.</p>
+<div class="notes">Причинная цепочка идёт против потока данных. Для распространения ожидания каждый этап должен дождаться передачи дальше до следующего чтения либо иметь ограниченное число параллельных операций. Если перестать читать TCP-сокет, сначала заполнятся сетевые буферы; затем TCP flow control может затормозить отправителя. Это не мгновенная остановка и не свойство любого транспорта: UDP не даёт такого механизма.</div>
+</div>
+<div id="queue-hidden" class="step slide" data-x="6600" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Куда делись сообщения за пределами очереди?</h1>
+<ul><li>Если для каждой отправки создавать новую корутину, ждать будут всё новые корутины.</li><li>Каждая ожидающая корутина может удерживать сообщение и другое состояние.</li><li>Очередь ограничена, но число ожидающих отправителей и расход памяти продолжают расти.</li><li>Ограничиваем и буферы, и количество задач; производитель ждёт передачи перед следующим чтением.</li></ul><pre><code class="language-kotlin">// Новый launch на каждое сообщение скрывает накопление:
+for (message in input) launch { enqueue(message) }</code></pre>
+<div class="notes">enqueue — условное имя операции передачи, которая может приостанавливаться. Антипример не является ограниченным пулом обработчиков: цикл создаёт неограниченное число дочерних задач. Аналогичные скрытые очереди бывают в executor, списке Deferred и HTTP-клиенте. В фиксированном пуле ожидающих задач тоже есть отдельный буфер: ограничивать нужно весь путь.</div>
+</div>
+<div id="queue-unbounded" class="step slide" data-x="7700" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Неограниченная очередь ограничена памятью</h1>
+<div class="diagram">приём быстрее обработки → растёт очередь<br>→ растёт heap → давление на GC → возможен OutOfMemoryError</div><ul><li>Отправителю не приходится ждать заполнения буфера; отставание сохраняется в памяти.</li><li>Лишние 1000 сообщений/с по 8 КиБ — около 7,8 МиБ новых данных каждую секунду, без накладных расходов.</li><li>Если перегрузка не закончится, свободная память исчерпается.</li><li>До отказа сообщения уже могут устареть в очереди.</li></ul>
+<div class="notes">Не утверждаем, что любой UNLIMITED неизбежно приводит к OOME: это следствие длительного положительного баланса входа и выхода при удержании данных в heap. В JVM возможен OutOfMemoryError, в контейнере — также завершение процесса по лимиту памяти. OOME в аудитории не воспроизводим; считаем рост удерживаемых данных. Для Channel.UNLIMITED лимит — доступная память, send не приостанавливается из-за ёмкости.</div>
+</div>
+<div id="queue-drop" class="step slide" data-x="8800" data-y="0">
+<p class="topic">Коммуникация</p>
+<h1>Иногда разумнее не принимать новое сообщение</h1>
+<ul><li>При полном буфере можно отклонить входящее сообщение: уже принятые продолжают обрабатываться.</li><li>Для прогресса и координат полезнее вытеснить старое значение и оставить свежее.</li><li>Для выборочной телеметрии часть событий можно отбросить; считаем потери.</li><li>Если потеря недопустима, нужен явный отказ отправителю или подтверждённая запись в надёжное хранилище.</li></ul><p>Выбираем, что допускает задача: ожидание, отказ, потерю или устаревшие данные.</p>
+<div class="notes">Сброс нагрузки сохраняет ограниченными память и объём уже принятой работы, но не гарантирует задержку при зависшем обработчике. DROP_LATEST отбрасывает входящее при заполнении, DROP_OLDEST вытесняет старейшее ожидающее. Ни один вариант не отменяет уже исполняемую обработку. Потери требуют метрик; при очереди ресурсов нужно освобождение отброшенных элементов. Для непотеряемых команд не обещаем, что молчаливый сброс приемлем. Надёжное хранилище тоже конечно: нужны лимиты приёма и протокол подтверждений.</div>
+</div>
+<div id="channel" class="step slide" data-x="9900" data-y="0">
+<p class="topic">Channel</p>
+<h1>Ограниченный канал регулирует скорость</h1>
+<div class="diagram">producer → [буфер 1] → consumer</div><ul><li>send при полном буфере приостанавливается.</li><li>receive при пустом канале ожидает значение.</li><li>Несколько потребителей делят элементы; копии каждому не создаются.</li></ul>
+<div class="notes">demo 02-channel: второй send не завершился, пока не выполнен receive. Ожидание не занимает поток.</div>
+</div>
+<div id="channel-end" class="step slide" data-x="11000" data-y="0">
+<p class="topic">Channel</p>
+<h1>Закрыть или отменить?</h1>
+<ul><li>close(): новых отправок нет; накопленные элементы можно дочитать.</li><li>cancel(): дальнейшая обработка прекращается; буфер отбрасывается.</li><li>Владелец производства данных отвечает за нормальное закрытие.</li><li>Корутины производителя и потребителя живут в одной структурированной области.</li></ul>
+</div>
+<div id="practice-channel" class="step slide" data-x="12100" data-y="0">
+<p class="topic">Практика · 5 минут</p>
+<h1>Передадим список через буфер ёмкости 1</h1>
+<ul><li>Запустим производителя и потребителя одновременно.</li><li>После данных закроем канал; потребитель читает циклом for.</li><li>Вернём список в исходном порядке.</li><li>Проверим пустой список и 100 элементов.</li></ul><p class="source">CommunicationExercises.kt · exercise 02-channel</p>
+<div class="notes">Если сначала отправить весь список, а потом читать, второй send остановит выполнение. Решение открываем после самостоятельной попытки.</div>
+</div>
+<div id="oop-execution" class="step slide" data-x="13200" data-y="0">
+<p class="topic">ООП и конкурентность</p>
+<h1>Объект скрывает данные, но не управляет вызовами</h1>
+<div class="diagram">поток A → service.update() → repository.save()<br>поток B → service.update() → те же объекты</div><ul><li>В обычном синхронном вызове метод выполняет поток вызывающего кода.</li><li>private ограничивает доступ к полю, но не число одновременных вызовов метода.</li><li>В последовательной программе один вызов заканчивается до следующего.</li><li>При конкурентном доступе операции над состоянием могут перемешаться.</li></ul>
+<div class="notes">Исходная модель — обычные объекты со синхронными методами, рассчитанные на последовательное использование. ООП само по себе не задаёт модель конкурентного исполнения: её добавляют через блокировки, владение состоянием или протокол сообщений. Не утверждаем, что любой объект небезопасен: неизменяемые объекты и специально синхронизированные реализации могут безопасно разделяться. Источник: https://doc.akka.io/libraries/akka-core/current/typed/guide/actors-motivation.html</div>
+</div>
+<div id="oop-invariant" class="step slide" data-x="14300" data-y="0">
+<p class="topic">ООП и конкурентность</p>
+<h1>Метод корректен по отдельности — вместе возникает гонка</h1>
+<p>Два вызова reserve(1) могут оба увидеть available == 1.</p><pre><code class="language-kotlin">class Stock(private var available: Int) {
+    fun reserve(n: Int): Boolean {
+        require(n &gt; 0)
+        if (available &lt; n) return false
+        available -= n
+        return true
+    }
+}</code></pre><p>Инвариант «нельзя продать больше остатка» требует атомарности проверки и изменения.</p>
+<div class="notes">Оба клиента могут получить true на единственную единицу товара. Это возможное расписание, а не гарантированный результат любого запуска. private сохраняет границу доступа, но не объединяет проверку и уменьшение остатка в атомарную операцию. Замок вокруг одного метода решает локальную гонку; несколько thread-safe методов ещё не дают общей транзакции. Пример иллюстративный, искусственно провоцировать гонку случайными sleep не нужно.</div>
+</div>
+<div id="actor-object" class="step slide" data-x="15400" data-y="0">
+<p class="topic">Модель акторов</p>
+<h1>Актор инкапсулирует состояние и его исполнение</h1>
+<div class="diagram">клиенты → [сообщения] → актор → собственное состояние</div><ul><li>Клиент отправляет сообщение; код клиента не входит напрямую в методы изменения состояния актора.</li><li>Один обработчик выполняет команды по очереди и сохраняет инварианты между ними.</li><li>Разные акторы могут работать параллельно; отдельный поток на каждый не нужен.</li><li>Получаем объектную модель с явным владением, порядком обработки и протоколом взаимодействия.</li></ul>
+<div class="notes">Это способ спроектировать конкурентное ООП: за объектом закреплён единственный владелец изменений, а интерфейс описывается сообщениями. Для Kotlin-примера mailbox — Channel, единственный обработчик — одна корутина с циклом for. Если она приостановилась внутри обработки, следующую команду этот цикл пока не обрабатывает. Запуск дочернего launch с доступом к тому же состоянию нарушит выбранную дисциплину. Сообщения и ответы неизменяемы либо передаются с исключительным владением; общая mutable-ссылка снова принесёт гонку. Источник: https://doc.akka.io/libraries/akka-core/current/typed/guide/actors-intro.html</div>
+</div>
+<div id="actor-protocol" class="step slide" data-x="16500" data-y="0">
+<p class="topic">Модель акторов</p>
+<h1>Вместо стека вызовов — протокол сообщений</h1>
+<div class="diagram">Reserve(1, replyTo) → актор склада<br>                   ← Reserved / Rejected</div><ul><li>Отправка команды не означает, что она уже выполнена; результат приходит отдельным ответом.</li><li>Ошибку операции, тайм-аут и остановку обработчика учитываем в протоколе.</li><li>Изменения одного актора последовательны; операция над двумя акторами требует согласования.</li><li>Mailbox остаётся очередью: нужны ограничения ёмкости и правила перегрузки.</li></ul>
+<div class="notes">Сравнить с return и throw обычного синхронного метода. В нашем примере ответ представлен CompletableDeferred; не общий call stack между независимыми задачами. Сам факт приёма в Channel не доказывает обработку. Закрытие обработчика может оставить запрос без ответа: нужны ограниченное ожидание и управление временем жизни. Акторы не дают автоматически exactly-once, общий порядок отправок разных клиентов, транзакции перевода между счетами или защиту от взаимного ожидания ответов. Конкретные гарантии доставки и supervision определяются runtime и протоколом. Источник: https://doc.akka.io/libraries/akka-core/current/typed/guide/actors-intro.html</div>
+</div>
+<div id="actor" class="step slide" data-x="17600" data-y="0">
+<p class="topic">Владение состоянием</p>
+<h1>Actor: один обработчик, много отправителей</h1>
+<div class="diagram">Add(2) ──┐<br>Add(3) ──┼→ mailbox → var total<br>Snapshot ┘                 → reply</div><ul><li>Состояние меняет только одна корутина.</li><li>Ответ на запрос — отдельное неизменяемое значение.</li><li>Модель реализуется через Channel + launch.</li></ul>
+<div class="notes">В перенесённом demo 03-actor старый builder actor: ObsoleteCoroutinesApi. Не предлагаем его как основной API нового кода. Запрос Snapshot возвращает CompletableDeferred&lt;Stats&gt;.</div>
+</div>
+<div id="race" class="step slide" data-x="18700" data-y="0">
+<p class="topic">Общее состояние</p>
+<h1>Один поток тоже допускает потерю обновления</h1>
+<p>Обе корутины читают старое значение до записи.</p>
+<pre><code class="language-kotlin">var count = 0
+suspend fun increment() {
+    val old = count
+    yield()
+    count = old + 1
+}</code></pre>
+<div class="notes">С yield результат зависит от планировщика; в demo 05-mutex два барьера гарантируют обеим задачам чтение 0. Итог 1. На Default гонка возможна и без suspend между get и set.</div>
+</div>
+<div id="mutex" class="step slide" data-x="19800" data-y="0">
+<p class="topic">Mutex</p>
+<h1>Защитим всю операцию чтение–изменение–запись</h1>
+<ul><li>Ожидание Mutex приостанавливает корутину.</li><li>Все обращения к защищаемым данным используют один mutex.</li><li>withLock освобождает его при выходе, в том числе при исключении.</li></ul>
+<pre><code class="language-kotlin">private val mutex = Mutex()
+private var count = 0
+suspend fun increment() {
+    mutex.withLock { count++ }
+}</code></pre>
+</div>
+<div id="mutex-bounds" class="step slide" data-x="20900" data-y="0">
+<p class="topic">Mutex</p>
+<h1>Границы критической секции</h1>
+<ul><li>Mutex не реентерабелен: повторный захват в той же корутине может зависнуть.</li><li>Не держим блокировку во время долгого I/O: остальные ждут.</li><li>Отмена ожидающего захват не освобождает чужую блокировку.</li><li>@Volatile не делает count++ атомарным.</li></ul>
+<div class="notes">В inline withLock из suspend-контекста возможны suspend-вызовы, но mutex остаётся захваченным. Не утверждаем, что они запрещены компилятором. AtomicInteger подходит отдельному счётчику, но не автоматически инварианту нескольких полей.</div>
+</div>
+<div id="practice-mutex" class="step slide" data-x="22000" data-y="0">
+<p class="topic">Практика · 8 минут</p>
+<h1>Статистика по источникам</h1>
+<ul><li>Ledger.add(source): атомарно увеличим значение в карте.</li><li>snapshot(): копия под той же блокировкой.</li><li>20 задач × 100 добавлений → ровно 2000.</li><li>Старый снимок не должен меняться после новых записей.</li></ul><p class="source">Exercises.kt · exercise 05-mutex</p>
+</div>
+<div id="state-choice" class="step slide" data-x="23100" data-y="0">
+<p class="topic">Выбор</p>
+<h1>Как владеть изменяемым состоянием?</h1>
+<table><tr><th>Пример задачи</th><th>Механизм</th><th>Что обеспечивает</th></tr><tr><td>Счётчик запросов</td><td>AtomicInteger</td><td>Неделимый incrementAndGet()</td></tr><tr><td>Баланс и список проводок</td><td>Mutex.withLock</td><td>Проверка и изменение связанных данных под одним замком</td></tr><tr><td>Резервирование товара</td><td>Channel + один обработчик</td><td>Команды по очереди меняют состояние склада</td></tr></table>
+<div class="notes">AtomicInteger атомарно изменяет отдельное число: incrementAndGet не теряет конкурентные увеличения. Два AtomicInteger не образуют общей транзакции. Mutex защищает произвольный инвариант: все чтения и изменения связанных данных выполняются под тем же Mutex; нельзя отдавать наружу mutable-ссылку на них. Короткая секция не должна охватывать долгий I/O. Channel лишь передаёт команды; исключительное владение обеспечивает один обработчик, если остальной код не меняет его данные.</div>
+</div>
+<div id="flow-cold" class="step slide" data-x="24200" data-y="0">
+<p class="topic">Flow</p>
+<h1>Поток начинается со сбора</h1>
+<ul><li>flow { } описывает холодный источник.</li><li>Каждый collect запускает тело заново.</li><li>По умолчанию emit и обработка выполняются последовательно.</li><li>take прекращает сбор и запускает очистку источника.</li></ul>
+<pre><code class="language-kotlin">val numbers = flow {
+    try { for (n in 1..100) emit(n) }
+    finally { println(&quot;closed&quot;) }
+}
+numbers.filter { it % 2 == 0 }.take(3).toList()</code></pre>
+<div class="notes">demo 04-flow; ожидаем 2,4,6 и закрытие. Это остаток предыдущего занятия, не повтор уже пройденного.</div>
+</div>
+<div id="flow-context" class="step slide" data-x="25300" data-y="0">
+<p class="topic">Контекст Flow</p>
+<h1>Коллектор задаёт контекст сбора</h1>
+<ul><li>Операторы без асинхронной границы выполняются последовательно в вызывающей корутине.</li><li>flow { } должен выдавать значения в согласованном контексте.</li><li>withContext(Default) { emit(...) } внутри flow нарушает инвариант.</li></ul>
+<pre><code class="language-kotlin">flow {
+    // вычислять в другом контексте можно:
+    val value = withContext(Dispatchers.Default) { compute() }
+    emit(value) // вернулись в контекст flow
+}</code></pre>
+</div>
+<div id="flowon" class="step slide" data-x="26400" data-y="0">
+<p class="topic">Контекст Flow</p>
+<h1>flowOn меняет только часть выше себя</h1>
+<div class="diagram">flow → map → [flowOn(Default)] → collect<br>       Default                 вызывающий контекст</div>
+<pre><code class="language-kotlin">source
+    .map { parse(it) }
+    .flowOn(Dispatchers.Default)
+    .collect { show(it) }</code></pre>
+<div class="notes">demo 06-context проверяет CoroutineName и инвариант, а не названия потоков. При смене dispatcher появляется отдельная корутина и канал между upstream и downstream. Job не передаём в flowOn.</div>
+</div>
+<div id="buffer" class="step slide" data-x="27500" data-y="0">
+<p class="topic">Буферизация</p>
+<h1>buffer разделяет производство и потребление</h1>
+<div class="diagram">emit → [buffer(1)] → collect<br>корутина A             корутина B</div><ul><li>Источник может готовить следующий элемент, пока обрабатывается предыдущий.</li><li>Конечная ёмкость ограничивает опережение.</li><li>По умолчанию заполненный буфер приостанавливает отправку.</li></ul>
+<pre><code class="language-kotlin">source.buffer(1).collect { slowProcess(it) }</code></pre>
+<div class="notes">demo 07-buffer удерживает обработку первого значения и доказывает, что второе помещено в буфер. Не измеряем миллисекунды.</div>
+</div>
+<div id="loss" class="step slide" data-x="28600" data-y="0">
+<p class="topic">Буферизация</p>
+<h1>Что допустимо пропустить?</h1>
+<table><tr><th>Оператор</th><th>Поведение при отставании</th></tr><tr><td>buffer(n)</td><td>Сохраняет элементы; затем тормозит источник</td></tr><tr><td>conflate()</td><td>Оставляет новейший ожидающий элемент</td></tr><tr><td>collectLatest { }</td><td>Отменяет обработку прежнего значения</td></tr></table><p>Платёж нельзя потерять. Промежуточный процент прогресса часто можно.</p>
+<div class="notes">collectLatest отменяет блок коллектора, а conflate выбрасывает ожидающие элементы. Это разные места потери работы. Переполнение buffer также настраивается, но здесь используется SUSPEND.</div>
+</div>
+<div id="latest" class="step slide" data-x="29700" data-y="0">
+<p class="topic">Буферизация</p>
+<h1>Latest требует отменяемой работы</h1>
+<ul><li>Новый запрос делает прежнюю обработку ненужной.</li><li>Отмена кооперативна: блокирующая работа сама не исчезает.</li><li>Уже совершённый внешний побочный эффект не откатывается.</li></ul>
+<pre><code class="language-kotlin">queries.collectLatest { query -&gt;
+    val result = search(query)
+    render(result)
+}</code></pre>
+<div class="notes">В демо awaitCancellation явно показывает отмену первого блока. Не обещаем, что collectLatest отменяет уже подтверждённый HTTP-платёж или прерывает любой blocking API.</div>
+</div>
+<div id="zip" class="step slide" data-x="30800" data-y="0">
+<p class="topic">Объединение</p>
+<h1>zip: пары по позиции</h1>
+<div class="diagram">A: 1 ── 2 ── 3<br>B: a ── b<br>   1a   2b → конец</div><p>Каждому значению нужна пара. Завершение одного источника ограничивает результат.</p>
+<pre><code class="language-kotlin">flowOf(1, 2).zip(flowOf(&quot;a&quot;)) { n, s -&gt; &quot;$n$s&quot; }
+// 1a</code></pre>
+</div>
+<div id="combine" class="step slide" data-x="31900" data-y="0">
+<p class="topic">Объединение</p>
+<h1>combine: последние известные значения</h1>
+<div class="diagram">A: 1 ───── 2 ─────<br>B: a ────────── b<br>   1a      2a   2b</div><ul><li>Первый результат — после первого значения каждого источника.</li><li>Затем пересчитываем из последних значений.</li><li>Подходит для фильтра + списка, настроек + данных.</li></ul>
+<div class="notes">Диаграмма показывает конкретное управляемое расписание demo 08-combine, а не гарантию выдачи каждой конкурентной комбинации. Быстрые изменения могут объединяться.</div>
+</div>
+<div id="merge" class="step slide" data-x="33000" data-y="0">
+<p class="topic">Объединение</p>
+<h1>merge: общий поток событий</h1>
+<div class="diagram">api ──┐<br>db  ──┼→ merge → обработчик<br>job ──┘</div><ul><li>Источники собираются конкурентно.</li><li>Между источниками общего порядка нет.</li><li>Не ждём пары и не храним последнее значение для комбинации.</li></ul>
+<pre><code class="language-kotlin">merge(apiLogs, databaseLogs).collect { process(it) }</code></pre>
+</div>
+<div id="flatmap" class="step slide" data-x="34100" data-y="0">
+<p class="topic">Объединение</p>
+<h1>Источник, выбранный значением</h1>
+<table><tr><th>Оператор</th><th>Внутренние потоки</th></tr><tr><td>flatMapConcat</td><td>Один за другим</td></tr><tr><td>flatMapMerge</td><td>Конкурентно, с ограничением</td></tr><tr><td>flatMapLatest</td><td>Новый отменяет прежний</td></tr></table>
+<pre><code class="language-kotlin">selectedService.flatMapLatest { service -&gt;
+    logsFor(service)
+}</code></pre>
+<div class="notes">flatMapLatest в версии 1.10.2 требует ExperimentalCoroutinesApi. В demo 08-combine барьеры доказывают, что старый источник вошёл и выполнил finally.</div>
+</div>
+<div id="catch" class="step slide" data-x="35200" data-y="0">
+<p class="topic">Ошибки Flow</p>
+<h1>catch видит ошибки выше своего места</h1>
+<div class="diagram">source → map → catch → collect<br>└──── перехват ────┘     ошибка выйдет наружу</div>
+<pre><code class="language-kotlin">source
+    .map { parse(it) }
+    .catch { e -&gt;
+        if (e is IOException) emit(fallback) else throw e
+    }
+    .collect { save(it) }</code></pre>
+<div class="notes">Ошибка save не ловится этим catch. Если нужно обработать её, try/catch вокруг collect. Не скрываем ошибку программы как отсутствие данных.</div>
+</div>
+<div id="retry" class="step slide" data-x="36300" data-y="0">
+<p class="topic">Ошибки Flow</p>
+<h1>Повтор начинает источник заново</h1>
+<ul><li>retryWhen повторно собирает upstream.</li><li>attempt начинается с 0.</li><li>Уже выданные элементы не отменяются и могут повториться.</li><li>Для внешних действий нужна отдельная стратегия идемпотентности.</li></ul>
+<pre><code class="language-kotlin">source.retryWhen { cause, attempt -&gt;
+    cause is IOException &amp;&amp; attempt &lt; 2
+}.catch { e -&gt;
+    if (e is IOException) emit(-1) else throw e
+}</code></pre>
+<div class="notes">Первый запуск + две повторные попытки = три запуска. В реальном сетевом источнике нужны задержки и учёт семантики протокола; упражнение фокусируется на границе повторения.</div>
+</div>
+<div id="completion" class="step slide" data-x="37400" data-y="0">
+<p class="topic">Ошибки Flow</p>
+<h1>Завершение, очистка и отмена</h1>
+<ul><li>finally освобождает ресурс источника.</li><li>onCompletion наблюдает нормальное завершение, ошибку и отмену.</li><li>catch не перехватывает отмену сбора как обычную ошибку upstream.</li><li>В ручном catch(Exception) не подавляем CancellationException.</li></ul>
+<pre><code class="language-kotlin">source.onCompletion { cause -&gt;
+    println(if (cause == null) &quot;done&quot; else &quot;stopped: $cause&quot;)
+}.collect { consume(it) }</code></pre>
+</div>
+<div id="practice-errors" class="step slide" data-x="38500" data-y="0">
+<p class="topic">Практика · 6 минут</p>
+<h1>Переживём временную ошибку источника</h1>
+<ul><li>Повторим только IOException, не более двух раз.</li><li>После исчерпания попыток выдадим -1.</li><li>Отмена и ошибки коллектора продолжают распространяться.</li><li>Источник emit(7) + IOException → 7,7,7,-1.</li></ul><p class="source">Exercises.kt · exercise 09-errors</p>
+</div>
+<div id="hot" class="step slide" data-x="39600" data-y="0">
+<p class="topic">Горячие потоки</p>
+<h1>Источник и подписчики имеют разное время жизни</h1>
+<table><tr><th>Холодный Flow</th><th>Горячий поток</th></tr><tr><td>Каждый сбор запускает источник</td><td>Общий экземпляр для подписчиков</td></tr><tr><td>Завершение источника завершает сбор</td><td>StateFlow/SharedFlow сами не закрываются</td></tr><tr><td>Источником владеет сбор</td><td>Нужен явный владелец работы</td></tr></table>
+<div class="notes">Экземпляр горячего потока существует без подписчиков, но shareIn с WhileSubscribed может останавливать upstream. Горячий не означает, что фоновая работа обязана всегда выполняться.</div>
+</div>
+<div id="stateflow" class="step slide" data-x="40700" data-y="0">
+<p class="topic">StateFlow</p>
+<h1>Текущее состояние доступно сразу</h1>
+<ul><li>Есть начальное значение и свойство value.</li><li>Новый подписчик получает текущее значение.</li><li>Равные по equals значения не создают обновления.</li><li>Медленный подписчик может пропускать промежуточные состояния.</li></ul>
+<pre><code class="language-kotlin">private val mutable = MutableStateFlow(Totals())
+val state: StateFlow&lt;Totals&gt; = mutable.asStateFlow()</code></pre>
+</div>
+<div id="update" class="step slide" data-x="41800" data-y="0">
+<p class="topic">StateFlow</p>
+<h1>Атомарно обновляем весь снимок</h1>
+<p>Потокобезопасность value не делает пару read + write атомарной.</p>
+<pre><code class="language-kotlin">// Может потерять конкурентное обновление:
+mutable.value = mutable.value.copy(count = mutable.value.count + 1)
+
+// Атомарное преобразование:
+mutable.update { old -&gt;
+    old.copy(count = old.count + 1, bytes = old.bytes + size)
+}</code></pre>
+<div class="notes">Функция update может вычисляться несколько раз: без I/O, логирования и изменения других mutable-объектов. Запись нескольких MutableStateFlow не является общей транзакцией.</div>
+</div>
+<div id="immutable" class="step slide" data-x="42900" data-y="0">
+<p class="topic">StateFlow</p>
+<h1>Новый снимок вместо изменения старого</h1>
+<ul><li>Внутренний mutableList может измениться без нового emit.</li><li>Повторная запись того же объекта не даёт нового состояния по equals.</li><li>Используем неизменяемые снимки и copy.</li><li>StateFlow описывает состояние; журнал всех переходов — другая задача.</li></ul>
+<pre><code class="language-kotlin">data class ViewState(val lines: List&lt;String&gt;)
+state.update { it.copy(lines = it.lines + newLine) }</code></pre>
+</div>
+<div id="practice-state" class="step slide" data-x="44000" data-y="0">
+<p class="topic">Практика · 7 минут</p>
+<h1>Панель статистики без потерянных обновлений</h1>
+<ul><li>Dashboard.record(bytes) обновляет count и bytes вместе.</li><li>2000 вызовов record(3) → Totals(2000,6000).</li><li>record(0) тоже учитывает сообщение.</li><li>Наружу отдаём только StateFlow.</li></ul><p class="source">Exercises.kt · exercise 10-state</p>
+</div>
+<div id="sharedflow" class="step slide" data-x="45100" data-y="0">
+<p class="topic">SharedFlow</p>
+<h1>Разошлём событие всем активным подписчикам</h1>
+<div class="diagram">             ┌→ подписчик A<br>emit → bus ──┼→ подписчик B<br>             └→ подписчик C</div><ul><li>Channel отдаёт элемент одному получателю; SharedFlow рассылает.</li><li>Повторная выдача новым подписчикам задаётся replay.</li><li>SharedFlow не является долговременным журналом доставки.</li></ul>
+<pre><code class="language-kotlin">val events = MutableSharedFlow&lt;Event&gt;(replay = 0)</code></pre>
+</div>
+<div id="shared-buffer" class="step slide" data-x="46200" data-y="0">
+<p class="topic">SharedFlow</p>
+<h1>replay и запас буфера — разные настройки</h1>
+<ul><li>replay: сколько последних событий получит новый подписчик.</li><li>extraBufferCapacity: сколько ещё значений допускается накопить при отставании текущих подписчиков.</li><li>onBufferOverflow: приостановить отправителя или отбросить значения.</li><li>DROP_OLDEST/DROP_LATEST требуют положительной общей ёмкости.</li></ul>
+<div class="notes">Общая ёмкость replay + extraBufferCapacity. При отсутствии подписчиков буфер сводится к replay, стратегия overflow не срабатывает. Проговариваем до демо.</div>
+</div>
+<div id="no-subscribers" class="step slide" data-x="47300" data-y="0">
+<p class="topic">SharedFlow</p>
+<h1>Нет подписчиков: replay=0 теряет события</h1>
+<p>Успех tryEmit не является подтверждением доставки.</p>
+<pre><code class="language-kotlin">val events = MutableSharedFlow&lt;Int&gt;(extraBufferCapacity = 16)
+check(events.tryEmit(42))
+check(events.replayCache.isEmpty())
+// Подписчик, пришедший позже, не увидит 42.</code></pre>
+<div class="notes">demo 11-shared: сначала отправка без подписчиков, потом два подписчика и рассылка 1,2. Подписки синхронизированы через subscriptionCount, а не delay.</div>
+</div>
+<div id="slow-subscriber" class="step slide" data-x="48400" data-y="0">
+<p class="topic">SharedFlow</p>
+<h1>Медленный подписчик влияет на отправку</h1>
+<ul><li>Без буфера emit может ждать готовности подписчиков принять значение.</li><li>Это не подтверждение завершения их бизнес-обработки.</li><li>С буфером подписчик может отставать в пределах ёмкости.</li><li>Для гарантированной обработки нужна отдельная модель подтверждений.</li></ul>
+<div class="notes">demo 11-shared блокирует обработку первого сообщения и проверяет ожидание второго emit. Без подписчиков unbuffered emit возвращается сразу и теряет значение.</div>
+</div>
+<div id="state-vs-event" class="step slide" data-x="49500" data-y="0">
+<p class="topic">Выбор</p>
+<h1>Состояние, событие или очередь работ?</h1>
+<table><tr><th>Потребность</th><th>Подходит</th></tr><tr><td>Последнее состояние панели</td><td>StateFlow</td></tr><tr><td>Рассылка уведомлений текущим наблюдателям</td><td>SharedFlow</td></tr><tr><td>Каждую работу получает один исполнитель</td><td>Channel</td></tr><tr><td>Своя последовательность на каждый сбор</td><td>Холодный Flow</td></tr></table><p>Ни один из этих объектов сам по себе не хранит данные после падения процесса.</p>
+</div>
+<div id="sharein" class="step slide" data-x="50600" data-y="0">
+<p class="topic">Разделяемый источник</p>
+<h1>Один upstream для нескольких подписчиков</h1>
+<ul><li>shareIn превращает Flow в SharedFlow.</li><li>stateIn превращает Flow в StateFlow с начальным значением.</li><li>Переданный scope владеет общей работой.</li></ul>
+<pre><code class="language-kotlin">val events = source.shareIn(
+    scope = serviceScope,
+    started = SharingStarted.WhileSubscribed(5_000),
+    replay = 1
+)</code></pre>
+<div class="notes">Не используем GlobalScope. scope создаётся владельцем сервиса и отменяется при его остановке. shareIn буферизует upstream; replay — не единственная настройка этой границы.</div>
+</div>
+<div id="sharing-policy" class="step slide" data-x="51700" data-y="0">
+<p class="topic">Разделяемый источник</p>
+<h1>Когда запускать и останавливать?</h1>
+<table><tr><th>Политика</th><th>Поведение</th></tr><tr><td>Eagerly</td><td>Сразу; работа до завершения upstream или отмены владельца</td></tr><tr><td>Lazily</td><td>С первого подписчика; исчезновение подписчиков не останавливает</td></tr><tr><td>WhileSubscribed</td><td>Пока есть подписчики, с настроенной задержкой остановки</td></tr></table><p>По умолчанию WhileSubscribed сохраняет replay после остановки.</p>
+<div class="notes">demo 12-sharing: две подписки дают один запуск; после ухода всех upstream закрывается; новый подписчик может увидеть старый replay и затем данные нового запуска. replayExpirationMillis настраивается отдельно.</div>
+</div>
+<div id="sharing-errors" class="step slide" data-x="52800" data-y="0">
+<p class="topic">Разделяемый источник</p>
+<h1>Ошибки обрабатываем до shareIn/stateIn</h1>
+<ul><li>Обычное завершение upstream не закрывает SharedFlow.</li><li>Ошибка upstream завершает sharing-корутину и обрабатывается её scope.</li><li>Подписчик не получает эту ошибку как завершение collect.</li><li>Если нужны Error/Done, выразим их значениями до разделения.</li></ul>
+<pre><code class="language-kotlin">val state = source
+    .map&lt;Data, LoadState&gt; { Ready(it) }
+    .catch { emit(Failed(it.message)) }
+    .stateIn(scope, SharingStarted.WhileSubscribed(), Loading)</code></pre>
+<div class="notes">Фрагмент схематический: типы LoadState, Ready, Failed и Loading обсуждаются на доске. Различать внутреннюю ошибку и отмену владельца. collect горячего потока ограничиваем take либо отменой.</div>
+</div>
+<div id="checkpoint" class="step slide" data-x="53900" data-y="0">
+<p class="topic">Проверка понимания</p>
+<h1>Что произойдёт при следующем событии?</h1>
+<ol><li>StateFlow быстро получил 1,2,3 — обязан ли наблюдатель увидеть 2?</li><li>SharedFlow replay=0 отправил без подписчиков — где сообщение?</li><li>retry повторил источник после emit — возможен ли дубль?</li><li>Последний подписчик ушёл — остановится ли Eagerly?</li></ol>
+<div class="notes">Ответы: нет; нигде; да; нет только из-за ухода подписчика. Это граница завершения coroutine-блока и переход к Groovy.</div>
+</div>
+<div id="groovy-start" class="step slide" data-x="55000" data-y="0">
+<p class="topic">Groovy · последние 35 минут</p>
+<h1>Динамика на той же JVM</h1>
+<ul><li>Обычные JVM-классы, объекты и Java-библиотеки.</li><li>Скрипт компилируется в класс; динамический вызов разрешается во время выполнения.</li><li>Приёмник, типы аргументов и MetaClass влияют на выбор операции.</li><li>Цель: встроенные правила и небольшой DSL.</li></ul>
+<div class="notes">Не читаем общий обзор синтаксиса Java-подобного языка. Версия практикума Groovy 4.0.24; dynamic — обычный режим, @CompileStatic используем только для контраста.</div>
+</div>
+<div id="dynamic-types" class="step slide" data-x="56100" data-y="0">
+<p class="topic">Groovy · модель исполнения</p>
+<h1>def не создаёт объект без типа</h1>
+<ul><li>Переменная def не фиксирует статический прикладной тип.</li><li>Объект имеет обычный JVM-класс.</li><li>Корректность динамического вызова выясняется при его исполнении.</li></ul>
+<pre><code class="language-groovy">def value = &quot;abc&quot;
+assert value.size() == 3
+value = [1, 2]
+assert value.size() == 2
+new Object().absent() // MissingMethodException при выполнении</code></pre>
+</div>
+<div id="runtime-overload" class="step slide" data-x="57200" data-y="0">
+<p class="topic">Groovy · модель исполнения</p>
+<h1>Выбор перегрузки по фактическому аргументу</h1>
+<p>Один объект, разные режимы вызова.</p>
+<pre><code class="language-groovy">static String choose(Number n)  { &quot;Number&quot; }
+static String choose(Integer n) { &quot;Integer&quot; }
+
+static String dynamicCall(Number n) { choose(n) }
+@CompileStatic
+static String staticCall(Number n) { choose(n) }
+
+// n содержит Integer(7):
+// dynamicCall → Integer; staticCall → Number</code></pre>
+<div class="notes">DispatchProbe.groovy и demo dispatch. Аннотация не преобразует все соседние методы; сравниваем ровно два места вызова.</div>
+</div>
+<div id="indy" class="step slide" data-x="58300" data-y="0">
+<p class="topic">Groovy · модель исполнения</p>
+<h1>В байткоде остаётся динамическая точка вызова</h1>
+<div class="diagram">Groovy source → JVM bytecode<br>dynamicCall → invokedynamic → runtime linkage<br>staticCall  → invokestatic choose(Number)</div><ul><li>В Groovy 4 invokedynamic включён по умолчанию.</li><li>Runtime связывает и кэширует подходящую цель; это не чтение исходника при каждом вызове.</li><li>MetaClass задаёт динамическое поведение класса или объекта.</li></ul><p class="source">./gradlew groovyBytecode → build/reports/groovy-bytecode.txt</p>
+</div>
+<div id="script" class="step slide" data-x="59400" data-y="0">
+<p class="topic">Groovy · скрипты</p>
+<h1>Скрипт — класс с методом run</h1>
+<div class="diagram">текст правила → GroovyShell.parse → Script<br>binding + script.run() → результат</div>
+<pre><code class="language-groovy">def binding = new Binding([threshold: 500, event: [status: 503]])
+def shell = new GroovyShell(binding)
+def rule = shell.parse(&quot;return event.status &gt;= threshold&quot;)
+assert rule.run() == true
+binding.setVariable(&quot;event&quot;, [status: 200])
+assert rule.run() == false</code></pre>
+<div class="notes">Практическая польза: правило меняется отдельно от JVM-приложения; parse один раз, run много раз. Это загрузка доверенного скрипта, не механизм загрузки плагинов проекта. Не обещаем потокобезопасность одного Script/Binding.</div>
+</div>
+<div id="binding" class="step slide" data-x="60500" data-y="0">
+<p class="topic">Groovy · скрипты</p>
+<h1>Локальная переменная и Binding — разные области</h1>
+<ul><li>def local внутри скрипта — локальная переменная run.</li><li>Присваивание необъявленному имени в этом примере записывает в Binding.</li><li>Метод скрипта может читать Binding, но не локальную переменную run.</li></ul>
+<pre><code class="language-groovy">def local = 1
+hits = 2
+def readHits() { hits }
+assert readHits() == 2
+// def readLocal() { local } → MissingPropertyException при вызове</code></pre>
+<div class="notes">Граница наблюдаема в готовом demo scripts. @Field — другой механизм, в основной маршрут не добавляем.</div>
+</div>
+<div id="mop" class="step slide" data-x="61600" data-y="0">
+<p class="topic">Groovy · динамические операции</p>
+<h1>Где можно изменить поведение вызова?</h1>
+<div class="diagram">receiver + name + args → MetaClass<br>                         ├→ найденный метод<br>                         └→ methodMissing → ошибка</div><ul><li>propertyMissing — обработка отсутствующего свойства.</li><li>methodMissing — обработка неразрешённого вызова.</li><li>invokeMethod не является универсальным перехватчиком всех обычных вызовов.</li></ul>
+<div class="notes">Для перехвата всех вызовов нужен иной механизм, например GroovyInterceptable; не смешиваем с methodMissing. Прямые статически скомпилированные вызовы не обязаны проходить MOP.</div>
+</div>
+<div id="missing" class="step slide" data-x="62700" data-y="0">
+<p class="topic">Groovy · практический эффект</p>
+<h1>Динамический фасад над данными</h1>
+<p>Читаем поля метрик как свойства; неизвестное имя остаётся ошибкой.</p>
+<pre><code class="language-groovy">def propertyMissing(String name) {
+    if (values.containsKey(name)) return values[name]
+    throw new MissingPropertyException(name, getClass())
+}
+
+def row = new MetricRow([errors: 4, requests: 20])
+assert row.errors == 4
+assert row.percentageOfErrors() == 20</code></pre>
+<div class="notes">MetricRow из Demos.groovy: methodMissing распознаёт только один разрешённый запрос. Не превращаем любую опечатку в null и не выдаём пример за полный query builder.</div>
+</div>
+<div id="metaclass" class="step slide" data-x="63800" data-y="0">
+<p class="topic">Groovy · практический эффект</p>
+<h1>Добавим операцию конкретному объекту</h1>
+<ul><li>Можно адаптировать динамический объект без нового класса.</li><li>Изменения MetaClass класса имеют более широкий эффект.</li><li>Это динамическое поведение, а не новый JVM-метод для Java-вызова.</li></ul>
+<pre><code class="language-groovy">def service = new Expando(name: &quot;api&quot;)
+service.metaClass.label = { -&gt; &quot;service:${delegate.name}&quot; }
+assert service.label() == &quot;service:api&quot;</code></pre>
+<div class="notes">В демо изменение только отдельного объекта. Не модифицируем глобально String.metaClass и не оставляем состояние между тестами.</div>
+</div>
+<div id="closure" class="step slide" data-x="64900" data-y="0">
+<p class="topic">Groovy · замыкания</p>
+<h1>Замыкание умеет сменить получателя</h1>
+<table><tr><th>Свойство</th><th>Смысл</th></tr><tr><td>thisObject</td><td>Лексическое this</td></tr><tr><td>owner</td><td>Объект или внешнее замыкание, где создано</td></tr><tr><td>delegate</td><td>Назначенный получатель неявных обращений</td></tr></table><p>OWNER_FIRST — исходная стратегия; DELEGATE_ONLY ограничивает неявный поиск делегатом.</p>
+<div class="notes">Захваченные локальные переменные разрешаются лексически; DELEGATE_ONLY не убирает этот захват и не запрещает явные обращения к другим объектам.</div>
+</div>
+<div id="dsl" class="step slide" data-x="66000" data-y="0">
+<p class="topic">Groovy · практический эффект</p>
+<h1>Правила логов как исполняемый DSL</h1>
+<p>on — обычный метод; два блока — объекты Closure.</p>
+<pre><code class="language-groovy">def rules = configure {
+    on({ e -&gt; e.status &gt;= 500 }) { e -&gt;
+        &quot;ALERT:${e.service}&quot;
+    }
+}
+assert rules.apply([status: 503, service: &quot;api&quot;]) == [&quot;ALERT:api&quot;]</code></pre>
+<div class="notes">RuleSet содержит обычный список предикатов и действий. Это небольшой эксперимент рядом с Kotlin DSL семестрового ДЗ, не изменение требований самого ДЗ.</div>
+</div>
+<div id="practice-groovy" class="step slide" data-x="67100" data-y="0">
+<p class="topic">Практика · 6 минут</p>
+<h1>Назначим delegate, сохраним исходное замыкание</h1>
+<ul><li>Создадим RuleSet.</li><li>Через rehydrate создадим копию с новым delegate.</li><li>Сохраним owner и thisObject; выберем DELEGATE_ONLY.</li><li>Вызовем копию и вернём RuleSet.</li></ul><p class="source">RulesExercise.groovy · ./gradlew groovyExercise</p>
+<div class="notes">Не показываем решение до попытки. Проверка проверяет лексический prefix, неизменность исходного closure и MissingMethodException при typo().</div>
+</div>
+<div id="groovy-boundary" class="step slide" data-x="68200" data-y="0">
+<p class="topic">Groovy · границы</p>
+<h1>Что даёт динамика и что приходится контролировать</h1>
+<ul><li>Польза: скриптовые правила, адаптеры объектов, короткие DSL.</li><li>Ошибки имён обнаруживаются при исполнении — примеры и проверки обязательны.</li><li>Binding и delegate — настройка разрешения имён, а не песочница.</li><li>Контракты с основным приложением держим небольшими и явными.</li></ul>
+</div>
+<div id="finish" class="step slide" data-x="69300" data-y="0">
+<p class="topic">Проверка понимания</p>
+<h1>Объясним две модели исполнения</h1>
+<ol><li>Кто владеет состоянием и фоновой работой?</li><li>Какие значения допустимо потерять и при каких условиях?</li><li>Что перезапускается при retry и новой подписке?</li><li>Почему Groovy выбрал Integer, а @CompileStatic — Number?</li><li>Куда попало имя DSL: local, owner, delegate или Binding?</li></ol>
+</div>
+<div id="references" class="step slide" data-x="70400" data-y="0">
+<p class="topic">Материалы</p>
+<h1>Исходники и документация</h1>
+<ul class="source"><li><a href="kotlin-flow-groovy-lab/README.md">Студенческий проект и команды</a></li><li><a href="kotlin-flow-groovy-lab/exercises/README.md">Задания и критерии</a></li><li><a href="https://kotlinlang.org/docs/coroutines-flow.html">Kotlin: Flow</a> · <a href="https://kotlinlang.org/docs/shared-mutable-state-and-concurrency.html">Совместное состояние</a></li><li><a href="https://github.com/Kotlin/kotlinx.coroutines/blob/1.10.2/kotlinx-coroutines-core/common/src/flow/StateFlow.kt">StateFlow 1.10.2</a> · <a href="https://github.com/Kotlin/kotlinx.coroutines/blob/1.10.2/kotlinx-coroutines-core/common/src/flow/SharedFlow.kt">SharedFlow 1.10.2</a></li><li><a href="https://docs.groovy-lang.org/docs/groovy-4.0.24/html/documentation/">Groovy 4.0.24</a> · <a href="https://www.groovy-lang.org/releasenotes/groovy-4.0.html">Groovy 4 и invokedynamic</a></li></ul>
+</div>
+<div id="overview" class="step" data-x="35200" data-y="0" data-scale="84.5"></div>
+</div>
+<nav id="topics" hidden aria-label="Темы занятия"><h2>Корутины и введение в Groovy</h2><ul><li><a href="#/start">Корутины: состояние и потоки. Введение в Groovy</a></li><li><a href="#/route">От соединения к обработке событий</a></li><li><a href="#/server">Сервер — дерево задач</a></li><li><a href="#/queue-load">Если источник быстрее обработчика</a></li><li><a href="#/queue-latency">Асинхронность не устраняет ожидание</a></li><li><a href="#/queue-pressure">Ожидание распространяется к источнику</a></li><li><a href="#/queue-hidden">Куда делись сообщения за пределами очереди?</a></li><li><a href="#/queue-unbounded">Неограниченная очередь ограничена памятью</a></li><li><a href="#/queue-drop">Иногда разумнее не принимать новое сообщение</a></li><li><a href="#/channel">Ограниченный канал регулирует скорость</a></li><li><a href="#/channel-end">Закрыть или отменить?</a></li><li><a href="#/practice-channel">Передадим список через буфер ёмкости 1</a></li><li><a href="#/oop-execution">Объект скрывает данные, но не управляет вызовами</a></li><li><a href="#/oop-invariant">Метод корректен по отдельности — вместе возникает гонка</a></li><li><a href="#/actor-object">Актор инкапсулирует состояние и его исполнение</a></li><li><a href="#/actor-protocol">Вместо стека вызовов — протокол сообщений</a></li><li><a href="#/actor">Actor: один обработчик, много отправителей</a></li><li><a href="#/race">Один поток тоже допускает потерю обновления</a></li><li><a href="#/mutex">Защитим всю операцию чтение–изменение–запись</a></li><li><a href="#/mutex-bounds">Границы критической секции</a></li><li><a href="#/practice-mutex">Статистика по источникам</a></li><li><a href="#/state-choice">Как владеть изменяемым состоянием?</a></li><li><a href="#/flow-cold">Поток начинается со сбора</a></li><li><a href="#/flow-context">Коллектор задаёт контекст сбора</a></li><li><a href="#/flowon">flowOn меняет только часть выше себя</a></li><li><a href="#/buffer">buffer разделяет производство и потребление</a></li><li><a href="#/loss">Что допустимо пропустить?</a></li><li><a href="#/latest">Latest требует отменяемой работы</a></li><li><a href="#/zip">zip: пары по позиции</a></li><li><a href="#/combine">combine: последние известные значения</a></li><li><a href="#/merge">merge: общий поток событий</a></li><li><a href="#/flatmap">Источник, выбранный значением</a></li><li><a href="#/catch">catch видит ошибки выше своего места</a></li><li><a href="#/retry">Повтор начинает источник заново</a></li><li><a href="#/completion">Завершение, очистка и отмена</a></li><li><a href="#/practice-errors">Переживём временную ошибку источника</a></li><li><a href="#/hot">Источник и подписчики имеют разное время жизни</a></li><li><a href="#/stateflow">Текущее состояние доступно сразу</a></li><li><a href="#/update">Атомарно обновляем весь снимок</a></li><li><a href="#/immutable">Новый снимок вместо изменения старого</a></li><li><a href="#/practice-state">Панель статистики без потерянных обновлений</a></li><li><a href="#/sharedflow">Разошлём событие всем активным подписчикам</a></li><li><a href="#/shared-buffer">replay и запас буфера — разные настройки</a></li><li><a href="#/no-subscribers">Нет подписчиков: replay=0 теряет события</a></li><li><a href="#/slow-subscriber">Медленный подписчик влияет на отправку</a></li><li><a href="#/state-vs-event">Состояние, событие или очередь работ?</a></li><li><a href="#/sharein">Один upstream для нескольких подписчиков</a></li><li><a href="#/sharing-policy">Когда запускать и останавливать?</a></li><li><a href="#/sharing-errors">Ошибки обрабатываем до shareIn/stateIn</a></li><li><a href="#/checkpoint">Что произойдёт при следующем событии?</a></li><li><a href="#/groovy-start">Динамика на той же JVM</a></li><li><a href="#/dynamic-types">def не создаёт объект без типа</a></li><li><a href="#/runtime-overload">Выбор перегрузки по фактическому аргументу</a></li><li><a href="#/indy">В байткоде остаётся динамическая точка вызова</a></li><li><a href="#/script">Скрипт — класс с методом run</a></li><li><a href="#/binding">Локальная переменная и Binding — разные области</a></li><li><a href="#/mop">Где можно изменить поведение вызова?</a></li><li><a href="#/missing">Динамический фасад над данными</a></li><li><a href="#/metaclass">Добавим операцию конкретному объекту</a></li><li><a href="#/closure">Замыкание умеет сменить получателя</a></li><li><a href="#/dsl">Правила логов как исполняемый DSL</a></li><li><a href="#/practice-groovy">Назначим delegate, сохраним исходное замыкание</a></li><li><a href="#/groovy-boundary">Что даёт динамика и что приходится контролировать</a></li><li><a href="#/finish">Объясним две модели исполнения</a></li><li><a href="#/references">Исходники и документация</a></li></ul><p>Esc — закрыть.</p></nav>
+<div class="impress-progressbar"><div></div></div>
+<div class="impress-progress"></div>
+<a class="ov" href="#/overview">Обзор</a>
+<a class="ov topics-link" href="#topics" id="topics-toggle">Темы · T</a>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/groovy.min.js"></script>
+<script>
+    if (window.hljs) { hljs.highlightAll(); }
+</script>
+<script src="js/impress.js"></script>
+<script>
+    impress().init();
+    const topics = document.getElementById('topics');
+    document.getElementById('topics-toggle').addEventListener('click', function (event) {
+        event.preventDefault();
+        topics.hidden = !topics.hidden;
+    });
+    topics.addEventListener('click', function (event) {
+        if (event.target.closest('a')) { topics.hidden = true; }
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.code === 'KeyT') { topics.hidden = !topics.hidden; }
+        if (event.key === 'Escape') { topics.hidden = true; }
+    });
+</script>
+</body>
+</html>
